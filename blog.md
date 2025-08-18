@@ -14,7 +14,7 @@ It turns expectations into declarative matchers that read like the shape of your
 
 ## Practical example
 
-Imagine you have a function that saves some data to the database and returns the stored object. Along with the original fields, it usually adds system-generated values like id, created_at, and updated_at.
+Imagine you have a function that saves some data to the database and returns the stored object. Along with the original fields, it usually adds system-generated values like `id`, `created_at`, and `updated_at`.
 
 In tests, you can’t predict these values ahead of time. That means you often end up stripping out the extra fields or asserting them separately—for example, checking that id exists and that created_at is a valid timestamp.
 
@@ -118,29 +118,28 @@ Examples:
 
 ; maps (embeds): only care about keys you specify
 (is (match? {:name/first "Alfredo"}
-            {:name/first  "Alfredo"
-             :name/last   "da Rocha Viana"
+            {:name/first "Alfredo"
+             :name/last "da Rocha Viana"
              :name/suffix "Jr."}))
 ```
 
 Nested behaviour follows the same rule: inside a map, sub-maps also default to `embeds`, while nested vectors/sets default to `equals` unless overridden.
 
-
 ## Core structural matchers
 
-- equals: strict structural equality for all types.
-- nested-equals: like equals, but also overrides map defaults so nested maps use equals (not embeds).
-- embeds: subset matching for maps, sequences, and sets (order-agnostic subset for sequences and sets).
-- prefix: matches the first n items in a sequence.
-- in-any-order: sequence matcher ignoring order (O(n!) complexity; avoid on long sequences).
-- set-equals / set-embeds: like equals/embeds for sets, but you specify matchers using a sequence to allow duplicates.
-- seq-of: every element of a sequence must match the given matcher (expects non-empty sequences).
-- any-of: succeeds if any one of the given matchers matches.
-- all-of: succeeds if all of them match.
-- regex: uses re-find against string actual value.
-- within-delta: numeric tolerance matcher: expected ± delta.
-- via: transform the actual before matching (very useful for parsing, sorting, or normalisation).
-- match-with: override default matchers based on predicates (e.g. make all vectors sort before comparison).
+- `equals`: strict structural equality for all types.
+- `nested-equals`: like equals, but also overrides map defaults so nested maps use equals (not embeds).
+- `embeds`: subset matching for maps, sequences, and sets (order-agnostic subset for sequences and sets).
+- `prefix`: matches the first n items in a sequence.
+- `in-any-order`: sequence matcher ignoring order (O(n!) complexity; avoid on long sequences).
+- `set-equals` and `set-embeds`: like equals/embeds for sets, but you specify matchers using a sequence to allow duplicates.
+- `seq-of`: every element of a sequence must match the given matcher (expects non-empty sequences).
+- `any-of`: succeeds if any one of the given matchers matches.
+- `all-of`: succeeds if all of them match.
+- `regex`: uses re-find against string actual value.
+- `within-delta`: numeric tolerance matcher: expected ± delta.
+- `via`: transform the actual before matching (very useful for parsing, sorting, or normalisation).
+- `match-with`: override default matchers based on predicates (e.g. make all vectors sort before comparison).
 
 Examples across data types:
 
