@@ -62,9 +62,8 @@ With `matcher-combinators` you can declare the shape of expected result and vali
 Get the latest version from Clojars: https://clojars.org/nubank/matcher-combinators
 
 With `deps.edn`:
-
 ```clojure
-{:deps {nubank/matcher-combinators {:mvn/version "3.9.1"}}}
+nubank/matcher-combinators {:mvn/version "3.9.1"}
 ```
 
 With `project.clj`:
@@ -186,7 +185,7 @@ Examples across data types:
 
 ## Overriding defaults (equals vs embeds for maps)
 
-Maps default to embeds, which is powerful but sometimes you want exact matching everywhere.
+Maps default to embeds, which is powerful, but sometimes you want exact matching everywhere.
 
 Naive approach (very verbose):
 
@@ -233,15 +232,13 @@ Readability note: negative logic can be harder to read; prefer positive assertio
 
 ## Pretty diffs that help you fix tests faster
 
-When a match fails, matcher-combinators prints a readable, colorized diff highlighting additions, removals, and mismatches. This is particularly helpful for large maps or nested collections. You don’t need to do anything special to enable this—just use `match?` and read the failure output.
+When a match fails, `matcher-combinators` prints a readable, colorized diff highlighting additions, removals, and mismatches. This is particularly helpful for large maps or nested collections. You don’t need to do anything special to enable this—just use `match?` and read the failure output.
 
 Tips for readable diffs:
 - Prefer explicit matchers (e.g., `seq-of`, `in-any-order`) when intent matters.
 - Narrow the focus: use `embeds` for large structures to only verify the fields that matter.
 
-
 ## Performance considerations
-
 - `in-any-order` and matching sets can be O(n!) because they try to find best matching pairs. Avoid for long collections. Consider:
   - Sorting the actual using `via` (e.g., `m/via sort expected`) combined with `equals`.
   - Matching a prefix or subset with `prefix` or `embeds`.
