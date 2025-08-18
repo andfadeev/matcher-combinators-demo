@@ -21,6 +21,12 @@ In tests, you can’t predict these values ahead of time. That means you often e
 With matcher-combinators, you don’t need all that boilerplate. Instead, you can describe the shape of the expected result and focus only on the fields you care about. Beyond simple equality, you can assert presence, types, and other structural properties.
 
 ```clojure
+(ns matcher-combinators-demo.core-test
+  (:require [clojure.test :refer :all]
+            [matcher-combinators-demo.core :refer :all]
+            [matcher-combinators.test])
+  (:import (java.time Instant)))
+
 (defn store-item
   [item]
   (merge item
@@ -40,6 +46,7 @@ With matcher-combinators, you don’t need all that boilerplate. Instead, you ca
       (is (uuid? (:id stored-item)))
       (is (instance? Instant (:createdAt stored-item)))
       (is (instance? Instant (:updatedAt stored-item)))))
+         
   (testing "with matchers"
     (let [name "something"
           quantity 10
@@ -54,7 +61,7 @@ With matcher-combinators, you don’t need all that boilerplate. Instead, you ca
 
 ## Installation
 
-Get the latest version from Clojars: https://clojars.org/nubank/matcher-combinators
+Get the latest version from Clojars: [https://clojars.org/nubank/matcher-combinators](https://clojars.org/nubank/matcher-combinators)
 
 With `deps.edn`:
 ```clojure
@@ -213,7 +220,7 @@ Readability note: negative logic can be harder to read; prefer positive assertio
 (is (match? (m/mismatch {:a m/absent}) actual))
 ```
 
-## Exception matching with thrown-match?
+## Exception matching with `thrown-match?`
 
 `thrown-match?` lets you assert both the exception class and its ex-data (or other properties via matchers):
 
@@ -261,7 +268,7 @@ Suppose your function returns a rich API response:
 (deftest response-shape
   (is (match? {:user/id int?
                :user/name {:first #"^[A-Z].+"}
-               :user/roles (m/in-any-order ["editor" "admin"]) ; order doesn't matter
+               :user/roles (m/in-any-order ["editor" "admin"])
                :http {:status 200}
                :raw (m/via read-string {:foo :bar})}
               (fetch-user 123))))
