@@ -1,10 +1,6 @@
-# Learning Clojure Testing with matcher-combinators
+# Expressive Clojure testing with the matcher-combinators library
 
-The `matcher-combinators` is a Clojure library that helps you make expressive assertions about nested data structures. It extends clojure.test framework so you can declare the shape of data with readable, composable matchers and get pretty diffs when an assertion fails.
-
-This post is a practical, tutorial-style guide to matcher-combinators: how to install it, how to use it with clojure.test (and briefly Midje), and how to match complex, real-world data. We’ll cover core matchers, default behaviours, overrides, transforming actual values before matching, performance tips, ClojureScript notes, and how to write your own matchers.
-
-If you’re new to both Clojure and testing, this guide aims to be copy-paste-friendly and progressively deep.
+The `matcher-combinators` is a Clojure library that helps you make expressive assertions about nested data structures. It extends `clojure.test` framework so you can declare the shape of data with readable, composable matchers and get pretty diffs when an assertion fails.
 
 ## Why matcher-combinators?
 
@@ -18,12 +14,11 @@ It turns expectations into declarative matchers that read like the shape of your
 
 ## Practical example
 
-Imagine you have a function that stores some data in a database and returns the object, usually it will include some extra fields: id, created_at, updated_at, etc.
-This is a common pattern that happens a lot, in the test we don't know ahead of time what will be the value of generated id or exact timestamps. 
+Imagine you have a function that saves some data to the database and returns the stored object. Along with the original fields, it usually adds system-generated values like id, created_at, and updated_at.
 
-To compare the result with the request you need to do some manual transformations, like removing the extra fields and asserting them separately, for example that id exists in the result and that created_at is present and is a valid date. 
+In tests, you can’t predict these values ahead of time. That means you often end up stripping out the extra fields or asserting them separately—for example, checking that id exists and that created_at is a valid timestamp.
 
-With `matcher-combinators` you can declare the shape of expected result and validate only the bits you are interested in, it's also not just a simple equality, you can check for presence, types etc. 
+With matcher-combinators, you don’t need all that boilerplate. Instead, you can describe the shape of the expected result and focus only on the fields you care about. Beyond simple equality, you can assert presence, types, and other structural properties.
 
 ```clojure
 (defn store-item
@@ -75,7 +70,7 @@ With `project.clj`:
 
 The `matcher-combinators` library integrates with `clojure.test` by adding new directives to `is`:
 - `match?` for asserting a match between expected (matcher) and actual (value/expression)
-- `thrown-match?` for matching exception type and its data
+- `thrown-match?` for matching the exception type and its data
 
 Require the support namespace once in your test ns to activate it.
 
@@ -106,7 +101,7 @@ Require the support namespace once in your test ns to activate it.
 
 ## How defaults work
 
-When you embed raw values inside a `match?` expectation, matcher-combinators applies default matchers:
+When you embed raw values inside a `match?` expectation, `matcher-combinators` library applies default matchers:
 
 - Scalars (numbers, strings, keywords, booleans), vectors, lists, sets: default to `equals`.
 - Regex: defaults to `regex` (via `re-find`).
@@ -140,12 +135,12 @@ Nested behaviour follows the same rule: inside a map, sub-maps also default to `
 - in-any-order: sequence matcher ignoring order (O(n!) complexity; avoid on long sequences).
 - set-equals / set-embeds: like equals/embeds for sets, but you specify matchers using a sequence to allow duplicates.
 - seq-of: every element of a sequence must match the given matcher (expects non-empty sequences).
-- any-of: succeeds if any one of given matchers matches.
+- any-of: succeeds if any one of the given matchers matches.
 - all-of: succeeds if all of them match.
-- regex: uses re-find against string actuals.
+- regex: uses re-find against string actual value.
 - within-delta: numeric tolerance matcher: expected ± delta.
-- via: transform the actual before matching (very useful for parsing, sorting, or normalization).
-- match-with: override default matchers based on predicates (e.g., make all vectors sort before comparison).
+- via: transform the actual before matching (very useful for parsing, sorting, or normalisation).
+- match-with: override default matchers based on predicates (e.g. make all vectors sort before comparison).
 
 Examples across data types:
 
@@ -181,7 +176,6 @@ Examples across data types:
 ; numeric tolerance
 (is (match? (m/within-delta 3.14 0.01) 3.145))
 ```
-
 
 ## Overriding defaults (equals vs embeds for maps)
 
@@ -244,66 +238,15 @@ Tips for readable diffs:
   - Matching a prefix or subset with `prefix` or `embeds`.
 - `seq-of` expects non-empty sequences. If emptiness is possible, combine with `any-of` (e.g., `(any-of [] (seq-of ...))`).
 
-## Writing your own matchers
-
-You can implement the `Matcher` protocol for your own types. The key method is `-match`, which returns a map adhering to the result spec. See:
-
-- Protocol: src/cljc/matcher_combinators/core.cljc (Matcher)
-- Result shape: src/cljc/matcher_combinators/result.cljc
-
-High-level steps:
-1. Decide the external API for your matcher (e.g., `(my-matcher expected)` returns an object that implements Matcher).
-2. Implement `-matcher-for` (often boilerplate) and `-name` (for pretty-printing).
-3. Implement `-match` to compare expected vs actual and build a result map using helpers from `matcher-combinators.result`.
-
-Once defined, your matcher composes with all other matchers.
-
-
-## Standalone usage (outside a test framework)
-
-Sometimes you want to use matchers without clojure.test. Use `matcher-combinators.standalone`:
-
-```clojure
-(require '[matcher-combinators.matchers :as m]
-         '[matcher-combinators.standalone :as ms])
-
-(ms/match (m/embeds {:a odd?}) {:a 1 :b 2})
-;; => returns a match result you can inspect/print
-```
-
-This is useful for REPL exploration or building your own assertion layer.
-
-
-## Property-based testing
-
-matcher-combinators pairs nicely with test.check. You can generate data and still assert the shape using matchers:
-
-```clojure
-(require '[clojure.test.check.clojure-test :refer [defspec]]
-         '[clojure.test.check.properties :as prop]
-         '[clojure.test.check.generators :as gen]
-         '[matcher-combinators.test]
-         '[matcher-combinators.matchers :as m])
-
-(defspec addition-is-commutative 50
-  (prop/for-all [a gen/small-integer
-                 b gen/small-integer]
-    (match? (m/equals (+ b a)) (+ a b))))
-```
-
-In more complex cases, use `embeds`, `seq-of`, or regex to capture invariants of your generators.
-
-
 ## Troubleshooting and tips
 
-- I matched a map but extra keys were allowed—why? Maps default to `embeds`. Use `nested-equals` or wrap with `m/equals` if you need exact key matching.
+- I matched a map, but extra keys were allowed — why? Maps default to `embeds`. Use `nested-equals` or wrap with `m/equals` if you need exact key matching.
 - My sequence test is slow: Check if you used `in-any-order` on a long sequence. Consider sorting the actual with `via` + `equals`.
 - My set test failed after adding a duplicate predicate: Use `set-equals` with a sequence to preserve duplicates (e.g., `(m/set-equals [odd? odd? even?])`).
 - My `seq-of` test fails on empty seqs: `seq-of` expects non-empty; combine with `(any-of [] (seq-of ...))` if empty is acceptable.
 - How do I see what default matcher is used? `(matcher-combinators.matchers/matcher-for value)` returns the matcher function.
 
-
-## Putting it all together: a realistic example
+## Putting it all together
 
 Suppose your function returns a rich API response:
 
@@ -328,13 +271,6 @@ Suppose your function returns a rich API response:
 This test:
 - Checks exact id type, name format via regex, unordered roles, subset of http fields, and parses the raw string before matching.
 - Will produce a helpful diff if any of these assumptions are violated.
-
-## Further reading
-
-- README with more examples: ./README.md
-- API docs on cljdoc: https://cljdoc.org/d/nubank/matcher-combinators/
-- Clojurians Slack: #matcher-combinators channel
-
 
 ## Conclusion
 
