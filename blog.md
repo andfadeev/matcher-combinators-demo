@@ -1,50 +1,80 @@
 # Learning Clojure Testing with matcher-combinators
 
-Author: You, learning Clojure on 2025-08-13
+The `matcher-combinators` is a Clojure library that helps you make expressive assertions about nested data structures. It extends clojure.test framework so you can declare the shape of data with readable, composable matchers and get pretty diffs when an assertion fails.
 
-matcher-combinators is a Clojure/ClojureScript library that helps you make expressive assertions about nested data structures. It extends your test framework so you can declare the shape of data with readable, composable matchers and get pretty diffs when an assertion fails.
+This post is a practical, tutorial-style guide to matcher-combinators: how to install it, how to use it with clojure.test (and briefly Midje), and how to match complex, real-world data. We’ll cover core matchers, default behaviours, overrides, transforming actual values before matching, performance tips, ClojureScript notes, and how to write your own matchers.
 
-This post is a practical, tutorial-style guide to matcher-combinators: how to install it, how to use it with clojure.test (and briefly Midje), and how to match complex, real-world data. We’ll cover core matchers, default behaviors, overrides, transforming actual values before matching, performance tips, ClojureScript notes, and how to write your own matchers.
-
-If you’re new to both Clojure and testing, this guide aims to be copy-paste friendly and progressively deep.
-
+If you’re new to both Clojure and testing, this guide aims to be copy-paste-friendly and progressively deep.
 
 ## Why matcher-combinators?
 
-Plain equality is often too strict for tests involving nested maps, sequences, and sets. matcher-combinators lets you:
+Plain equality is often too strict for tests involving nested maps, sequences, and sets. The `matcher-combinators` library lets you:
 
 - Match only the parts you care about and ignore the rest.
 - Combine predicates, regexes, and structural matchers.
 - See clear, colorized diffs when a match fails.
-- Use the same ideas across clojure.test and ClojureScript tests.
 
 It turns expectations into declarative matchers that read like the shape of your data.
 
+## Practical example
+
+Imagine you have a function that stores some data in a database and returns the object, usually it will include some extra fields: id, created_at, updated_at, etc.
+This is a common pattern that happens a lot, in the test we don't know ahead of time what will be the value of generated id or exact timestamps. 
+
+To compare the result with the request you need to do some manual transformations, like removing the extra fields and asserting them separately, for example that id exists in the result and that created_at is present and is a valid date. 
+
+With `matcher-combinators` you can declare the shape of expected result and validate only the bits you are interested in, it's also not just a simple equality, you can check for presence, types etc. 
+
+```clojure
+(defn store-item
+  [item]
+  (merge item
+         {:id (random-uuid)
+          :createdAt (Instant/now)
+          :updatedAt (Instant/now)}))
+
+(deftest store-item-test
+  (testing "without matchers"
+    (let [name "something"
+          quantity 10
+          stored-item (store-item {:name name
+                                   :quantity quantity})]
+
+      (is (= {:quantity 10
+              :name name} (dissoc stored-item :id :createdAt :updatedAt)))
+      (is (uuid? (:id stored-item)))
+      (is (instance? Instant (:createdAt stored-item)))
+      (is (instance? Instant (:updatedAt stored-item)))))
+  (testing "with matchers"
+    (let [name "something"
+          quantity 10
+          stored-item (store-item {:name name
+                                   :quantity quantity})]
+      (is (match? {:id uuid?
+                   :quantity quantity
+                   :name name
+                   :createdAt inst?
+                   :updatedAt inst?} stored-item)))))
+```
 
 ## Installation
 
-This repo targets Clojure 1.8+ and supports ClojureScript.
+Get the latest version from Clojars: https://clojars.org/nubank/matcher-combinators
 
-With deps.edn (tools.deps):
-
-```clojure
-;; deps.edn
-{:deps {nubank/matcher-combinators {:mvn/version "RELEASE"}}}
-```
-
-With Leiningen (project.clj):
+With `deps.edn`:
 
 ```clojure
-:dependencies [[nubank/matcher-combinators "RELEASE"]]
+{:deps {nubank/matcher-combinators {:mvn/version "3.9.1"}}}
 ```
 
-Tip: You can check the latest version badge in README or on Clojars:
-https://clojars.org/nubank/matcher-combinators
+With `project.clj`:
+```clojure
+[nubank/matcher-combinators "3.9.1"]
+```
 
+## Quick start with `clojure.test`
 
-## Quick start with clojure.test
-
-matcher-combinators integrates with clojure.test by adding new directives to `is`:
+The `matcher-combinators` library integrates with `clojure.test` by adding new directives to `is`:
 - `match?` for asserting a match between expected (matcher) and actual (value/expression)
 - `thrown-match?` for matching exception type and its data
 
@@ -53,7 +83,7 @@ Require the support namespace once in your test ns to activate it.
 ```clojure
 (ns my.project.core-test
   (:require [clojure.test :refer [deftest is testing]]
-            [matcher-combinators.test]            ;; enables match? and thrown-match?
+            [matcher-combinators.test]
             [matcher-combinators.matchers :as m]))
 
 (deftest scalars-and-regex
@@ -75,16 +105,7 @@ Require the support namespace once in your test ns to activate it.
                      (throw (ex-info "Boom!" {:foo 1 :bar 2}))))
 ```
 
-Run tests with your preferred runner. In this repository, Babashka tasks are available:
-
-```bash
-bb test:clj   # Clojure tests
-bb test:node  # ClojureScript tests (Node)
-bb test:browser # CLJS in a browser (http://localhost:9158/)
-```
-
-
-## How defaults work (very important)
+## How defaults work
 
 When you embed raw values inside a `match?` expectation, matcher-combinators applies default matchers:
 
@@ -108,7 +129,7 @@ Examples:
              :name/suffix "Jr."}))
 ```
 
-Nested behavior follows the same rule: inside a map, sub-maps also default to `embeds`, while nested vectors/sets default to `equals` unless overridden.
+Nested behaviour follows the same rule: inside a map, sub-maps also default to `embeds`, while nested vectors/sets default to `equals` unless overridden.
 
 
 ## Core structural matchers
@@ -185,8 +206,7 @@ Better approach: use `nested-equals` to apply equals across nested maps:
             {:a {:b {:c 1}}}))
 ```
 
-
-## Negative matchers (use sparingly)
+## Negative matchers
 
 - mismatch: negates a matcher; passes when the inner matcher fails.
 - absent: for maps; matches only if a key is absent.
@@ -201,7 +221,6 @@ Readability note: negative logic can be harder to read; prefer positive assertio
 (is (match? (m/mismatch {:a m/absent}) actual))
 ```
 
-
 ## Exception matching with thrown-match?
 
 `thrown-match?` lets you assert both the exception class and its ex-data (or other properties via matchers):
@@ -211,7 +230,6 @@ Readability note: negative logic can be harder to read; prefer positive assertio
                    {:foo 1}
                    (throw (ex-info "Boom!" {:foo 1 :bar 2}))))
 ```
-
 
 ## Pretty diffs that help you fix tests faster
 
@@ -228,7 +246,6 @@ Tips for readable diffs:
   - Sorting the actual using `via` (e.g., `m/via sort expected`) combined with `equals`.
   - Matching a prefix or subset with `prefix` or `embeds`.
 - `seq-of` expects non-empty sequences. If emptiness is possible, combine with `any-of` (e.g., `(any-of [] (seq-of ...))`).
-
 
 ## Writing your own matchers
 
@@ -260,38 +277,6 @@ Sometimes you want to use matchers without clojure.test. Use `matcher-combinator
 This is useful for REPL exploration or building your own assertion layer.
 
 
-## ClojureScript usage
-
-The same matchers work in CLJS tests. Typical setup with Shadow-CLJS:
-
-- Add nubank/matcher-combinators to your deps as above.
-- Require `matcher-combinators.test` in your CLJS test namespaces.
-- Use your preferred CLJS test runner. In this repo, see `:cljs-test` alias and bb tasks.
-
-Example test ns (CLJS):
-
-```clojure
-(ns my.app.cljs-test
-  (:require [cljs.test :refer [deftest is testing]]
-            [matcher-combinators.test]
-            [matcher-combinators.matchers :as m]))
-
-(deftest works-in-cljs
-  (is (match? {:x odd?} {:x 1 :y 2})))
-```
-
-Run via Node:
-```bash
-bb test:node
-```
-
-Or in a browser:
-```bash
-bb test:browser
-# then open http://localhost:9158/
-```
-
-
 ## Property-based testing
 
 matcher-combinators pairs nicely with test.check. You can generate data and still assert the shape using matchers:
@@ -310,11 +295,6 @@ matcher-combinators pairs nicely with test.check. You can generate data and stil
 ```
 
 In more complex cases, use `embeds`, `seq-of`, or regex to capture invariants of your generators.
-
-
-## Midje support (deprecated but still shipped)
-
-matcher-combinators used to integrate more directly with Midje. Support is now deprecated; the `matcher-combinators.midje` namespace is still published to avoid breaking existing users, but Midje isn’t a transitive dependency. Prefer clojure.test moving forward.
 
 
 ## Troubleshooting and tips
@@ -352,21 +332,6 @@ This test:
 - Checks exact id type, name format via regex, unordered roles, subset of http fields, and parses the raw string before matching.
 - Will produce a helpful diff if any of these assumptions are violated.
 
-
-## Running the project’s own tests
-
-In this repository:
-
-```bash
-bb test:clj    # clojure.test (Clojure)
-bb test:midje  # Midje tests (still present, but support deprecated)
-bb test:node   # cljs.test (Node)
-bb test:browser
-```
-
-You can also start an nREPL with `bb dev` (requires Babashka installed) for REPL-driven development.
-
-
 ## Further reading
 
 - README with more examples: ./README.md
@@ -376,4 +341,4 @@ You can also start an nREPL with `bb dev` (requires Babashka installed) for REPL
 
 ## Conclusion
 
-matcher-combinators brings clarity and power to tests that assert shapes of data. Start simple with default matchers, then leverage structural matchers like `embeds`, `nested-equals`, `seq-of`, and helpers like `via` and `match-with` as your needs grow. With better diffs and less boilerplate, you’ll write tests that are both robust and readable.
+The `matcher-combinators` library brings clarity and power to tests that assert shapes of data. Start simple with default matchers, then leverage structural matchers like `embeds`, `nested-equals`, `seq-of`, and helpers like `via` and `match-with` as your needs grow. With better diffs and less boilerplate, you’ll write tests that are both robust and readable.
